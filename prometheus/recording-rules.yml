@@ -1,0 +1,48 @@
+groups:
+  - name: observed-app-red-use-recording-rules
+    interval: 10s
+    rules:
+      - record: service:http_requests:rate5m
+        expr: sum by (service) (rate(app_http_requests_total{slo_eligible="true"}[5m]))
+
+      - record: service:http_errors:ratio_rate5m
+        expr: |
+          sum by (service) (rate(app_http_requests_total{slo_eligible="true",http_status=~"5.."}[5m]))
+          /
+          clamp_min(sum by (service) (rate(app_http_requests_total{slo_eligible="true"}[5m])), 0.001)
+
+      - record: service:http_success:ratio_rate5m
+        expr: 1 - service:http_errors:ratio_rate5m
+
+      - record: service:http_request_duration_seconds:p50_rate5m
+        expr: |
+          histogram_quantile(
+            0.50,
+            sum by (service, le) (rate(app_http_request_duration_seconds_bucket{slo_eligible="true"}[5m]))
+          )
+
+      - record: service:http_request_duration_seconds:p95_rate5m
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (service, le) (rate(app_http_request_duration_seconds_bucket{slo_eligible="true"}[5m]))
+          )
+
+      - record: service:http_request_duration_seconds:p99_rate5m
+        expr: |
+          histogram_quantile(
+            0.99,
+            sum by (service, le) (rate(app_http_request_duration_seconds_bucket{slo_eligible="true"}[5m]))
+          )
+
+      - record: service:worker_saturation:ratio
+        expr: max by (service) (app_work_in_progress) / clamp_min(max by (service) (app_work_capacity), 1)
+
+      - record: service:worker_queue_depth:max5m
+        expr: max_over_time(app_work_queue_depth[5m])
+
+      - record: service:synthetic_availability:ratio5m
+        expr: avg by (service) (avg_over_time(probe_success{job="blackbox-http"}[5m]))
+
+      - record: service:synthetic_probe_duration_seconds:p95_5m
+        expr: max by (service) (quantile_over_time(0.95, probe_duration_seconds{job="blackbox-http"}[5m]))

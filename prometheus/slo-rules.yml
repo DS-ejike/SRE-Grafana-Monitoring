@@ -1,0 +1,69 @@
+groups:
+  - name: observed-app-slo-recording-rules
+    interval: 10s
+    rules:
+      # Availability SLO: 99.9% successful synthetic probes over a rolling 30-day window.
+      - record: service:slo_availability:objective
+        expr: vector(0.999)
+        labels:
+          service: observed-app
+
+      - record: service:slo_availability:compliance30d
+        expr: avg by (service) (avg_over_time(probe_success{job="blackbox-http"}[30d]))
+
+      - record: service:slo_availability:error_budget_remaining30d
+        expr: |
+          1 - (
+            (1 - service:slo_availability:compliance30d)
+            / (1 - service:slo_availability:objective)
+          )
+
+      - record: service:slo_availability:error_ratio_rate5m
+        expr: 1 - avg by (service) (avg_over_time(probe_success{job="blackbox-http"}[5m]))
+
+      - record: service:slo_availability:error_ratio_rate1h
+        expr: 1 - avg by (service) (avg_over_time(probe_success{job="blackbox-http"}[1h]))
+
+      - record: service:slo_availability:error_ratio_rate6h
+        expr: 1 - avg by (service) (avg_over_time(probe_success{job="blackbox-http"}[6h]))
+
+      - record: service:slo_availability:error_ratio_rate24h
+        expr: 1 - avg by (service) (avg_over_time(probe_success{job="blackbox-http"}[24h]))
+
+      - record: service:slo_availability:burn_rate5m
+        expr: service:slo_availability:error_ratio_rate5m / (1 - service:slo_availability:objective)
+
+      - record: service:slo_availability:burn_rate1h
+        expr: service:slo_availability:error_ratio_rate1h / (1 - service:slo_availability:objective)
+
+      - record: service:slo_availability:burn_rate6h
+        expr: service:slo_availability:error_ratio_rate6h / (1 - service:slo_availability:objective)
+
+      - record: service:slo_availability:burn_rate24h
+        expr: service:slo_availability:error_ratio_rate24h / (1 - service:slo_availability:objective)
+
+      # Latency SLO: 99% of eligible requests complete in <= 500 ms over 30 days.
+      - record: service:slo_latency:objective
+        expr: vector(0.99)
+        labels:
+          service: observed-app
+
+      - record: service:slo_latency:compliance30d
+        expr: |
+          sum by (service) (increase(app_http_request_duration_seconds_bucket{slo_eligible="true",le="0.5"}[30d]))
+          /
+          clamp_min(sum by (service) (increase(app_http_request_duration_seconds_count{slo_eligible="true"}[30d])), 1)
+
+      # Request-success SLO: 99.5% of eligible requests do not return 5xx over 30 days.
+      - record: service:slo_success:objective
+        expr: vector(0.995)
+        labels:
+          service: observed-app
+
+      - record: service:slo_success:compliance30d
+        expr: |
+          1 - (
+            sum by (service) (increase(app_http_requests_total{slo_eligible="true",http_status=~"5.."}[30d]))
+            /
+            clamp_min(sum by (service) (increase(app_http_requests_total{slo_eligible="true"}[30d])), 1)
+          )

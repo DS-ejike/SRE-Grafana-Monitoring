@@ -1,0 +1,59 @@
+global:
+  resolve_timeout: 30s
+
+route:
+  receiver: info-webhook
+  group_by: [service, alertname, severity]
+  group_wait: 5s
+  group_interval: 30s
+  repeat_interval: 4h
+  routes:
+    - matchers:
+        - severity="critical"
+      receiver: critical-webhook
+      repeat_interval: 15m
+    - matchers:
+        - severity="warning"
+      receiver: warning-webhook
+      repeat_interval: 1h
+    - matchers:
+        - severity="info"
+      receiver: info-webhook
+      repeat_interval: 4h
+
+inhibit_rules:
+  # A confirmed availability outage suppresses derivative latency, error, saturation, and traffic symptoms.
+  - source_matchers:
+      - alertname="SyntheticAvailabilityDown"
+      - severity="critical"
+    target_matchers:
+      - severity=~"warning|info"
+    equal: [service]
+
+  # Any critical alert suppresses lower-severity instances of the same alert for the same service.
+  - source_matchers:
+      - severity="critical"
+    target_matchers:
+      - severity=~"warning|info"
+    equal: [service, alertname]
+
+  # A warning suppresses informational duplicates for the same service and alert.
+  - source_matchers:
+      - severity="warning"
+    target_matchers:
+      - severity="info"
+    equal: [service, alertname]
+
+receivers:
+  - name: critical-webhook
+    webhook_configs:
+      - url: http://alert-sink:5001/alerts/critical
+        send_resolved: true
+  - name: warning-webhook
+    webhook_configs:
+      - url: http://alert-sink:5001/alerts/warning
+        send_resolved: true
+  - name: info-webhook
+    webhook_configs:
+      - url: http://alert-sink:5001/alerts/info
+        send_resolved: true

@@ -1,0 +1,116 @@
+groups:
+  - name: observed-app-alerts
+    rules:
+      - alert: SyntheticAvailabilityDown
+        expr: probe_success{job="blackbox-http",service="observed-app"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          service: observed-app
+          category: availability
+        annotations:
+          summary: "Synthetic availability check is failing"
+          description: "The external-style HTTP probe to the readiness endpoint has failed for at least 30 seconds."
+          runbook_url: "docs/runbook.md#syntheticavailabilitydown-critical"
+
+      - alert: AvailabilitySLOBurnRateCritical
+        expr: |
+          service:slo_availability:burn_rate5m{service="observed-app"} > 14.4
+          and
+          service:slo_availability:burn_rate1h{service="observed-app"} > 14.4
+        for: 2m
+        labels:
+          severity: critical
+          service: observed-app
+          category: slo
+        annotations:
+          summary: "Availability error budget is burning rapidly"
+          description: "Fast and slow windows both exceed a 14.4x burn rate."
+          runbook_url: "docs/runbook.md#availabilitysloburnratecritical-critical"
+
+      - alert: AvailabilitySLOBurnRateWarning
+        expr: |
+          service:slo_availability:burn_rate1h{service="observed-app"} > 6
+          and
+          service:slo_availability:burn_rate6h{service="observed-app"} > 6
+        for: 5m
+        labels:
+          severity: warning
+          service: observed-app
+          category: slo
+        annotations:
+          summary: "Availability error budget burn rate is elevated"
+          description: "The one-hour and six-hour windows both exceed a 6x burn rate."
+          runbook_url: "docs/runbook.md#availabilitysloburnratewarning-warning"
+
+      - alert: HighRequestLatency
+        expr: service:http_request_duration_seconds:p95_rate5m{service="observed-app"} > 0.5
+        for: 2m
+        labels:
+          severity: warning
+          service: observed-app
+          category: latency
+        annotations:
+          summary: "P95 request latency exceeds 500 ms"
+          description: "The latency SLI has exceeded its 500 ms threshold for two minutes."
+          runbook_url: "docs/runbook.md#highrequestlatency-warning"
+
+      - alert: HighErrorRate
+        expr: service:http_errors:ratio_rate5m{service="observed-app"} > 0.05
+        for: 1m
+        labels:
+          severity: warning
+          service: observed-app
+          category: errors
+        annotations:
+          summary: "HTTP 5xx error ratio exceeds 5%"
+          description: "More than 5% of SLO-eligible requests are failing."
+          runbook_url: "docs/runbook.md#higherrorrate-warning"
+
+      - alert: WorkerPoolSaturation
+        expr: service:worker_saturation:ratio{service="observed-app"} >= 0.90
+        for: 2m
+        labels:
+          severity: warning
+          service: observed-app
+          category: saturation
+        annotations:
+          summary: "Worker pool saturation exceeds 90%"
+          description: "The application worker pool is close to or at capacity."
+          runbook_url: "docs/runbook.md#workerpoolsaturation-warning"
+
+      - alert: WorkQueueGrowing
+        expr: service:worker_queue_depth:max5m{service="observed-app"} > 5
+        for: 1m
+        labels:
+          severity: warning
+          service: observed-app
+          category: saturation
+        annotations:
+          summary: "Work queue depth is growing"
+          description: "More than five requests have been waiting for worker capacity."
+          runbook_url: "docs/runbook.md#workqueuegrowing-warning"
+
+      - alert: SyntheticProbeSlow
+        expr: service:synthetic_probe_duration_seconds:p95_5m{service="observed-app"} > 0.75
+        for: 5m
+        labels:
+          severity: info
+          service: observed-app
+          category: latency
+        annotations:
+          summary: "Synthetic probe latency is elevated"
+          description: "The P95 synthetic probe duration exceeds 750 ms."
+          runbook_url: "docs/runbook.md#syntheticprobeslow-info"
+
+      - alert: NoApplicationTraffic
+        expr: service:http_requests:rate5m{service="observed-app"} < 0.01
+        for: 10m
+        labels:
+          severity: info
+          service: observed-app
+          category: traffic
+        annotations:
+          summary: "Application traffic is absent"
+          description: "No meaningful SLO-eligible request traffic has been observed for ten minutes."
+          runbook_url: "docs/runbook.md#noapplicationtraffic-info"
