@@ -201,7 +201,3 @@ The repository CI performs Compose validation, Python tests, JSON/YAML configura
 ├── scripts/                     # Automated incident drill and measurement
 └── tests/                       # Application and observability configuration tests
 ```
-
-## Interview Explanation
-
-> I built a local SRE monitoring platform around an instrumented FastAPI service. I defined availability, success-rate, and latency SLOs; implemented RED and worker-saturation metrics; added independent synthetic probing; and created multi-window burn-rate alerts. Alertmanager routes critical, warning, and informational alerts, groups duplicates, and inhibits symptom alerts during a confirmed outage. I also built a controlled failure drill that measures MTTD and MTTR from actual alert and recovery timestamps and generates a post-incident report.
